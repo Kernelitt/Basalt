@@ -1,0 +1,11 @@
+<!-- src/Basalt.Audio/Basalt.Audio.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Ahwoo.Brutal.OpenAl" Version="2026.10.3" />
+    <PackageReference Include="Ahwoo.Brutal.Numerics" Version="2026.10.2" />
+    <PackageReference Include="Ahwoo.Brutal.Core" Version="2026.10.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+  </ItemGroup>
+</Project>

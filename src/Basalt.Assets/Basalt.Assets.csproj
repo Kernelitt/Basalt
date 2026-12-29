@@ -1,0 +1,8 @@
+<!-- src/Basalt.Assets/Basalt.Assets.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+    <ProjectReference Include="../Basalt.Graphics/Basalt.Graphics.csproj" />
+    <ProjectReference Include="../Basalt.Audio/Basalt.Audio.csproj" />
+  </ItemGroup>
+</Project>

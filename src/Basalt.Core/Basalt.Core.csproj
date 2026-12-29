@@ -1,0 +1,11 @@
+<!-- src/Basalt.Core/Basalt.Core.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- версии поставь те, что установил у себя (в samples: 2026.10.3–2026.10.4) -->
+    <PackageReference Include="Ahwoo.Brutal.Core" Version="2026.10.4" />
+    <PackageReference Include="Ahwoo.Brutal.Glfw" Version="2026.10.4" />
+    <PackageReference Include="Ahwoo.Brutal.Logging" Version="2026.10.3" />
+    <PackageReference Include="Ahwoo.Brutal.Numerics" Version="2026.10.2" />
+	<PackageReference Include="Ahwoo.Brutal.Concurrency" Version="2026.10.2" />
+  </ItemGroup>
+</Project>

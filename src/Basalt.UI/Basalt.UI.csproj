@@ -1,0 +1,12 @@
+<!-- src/Basalt.UI/Basalt.UI.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Ahwoo.Brutal.ImGui" Version="2026.10.3" />
+    <PackageReference Include="Ahwoo.Brutal.ImGui.Backends" Version="2026.10.3" />
+	<PackageReference Include="Ahwoo.Brutal.ImPlot" Version="2026.10.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+    <ProjectReference Include="../Basalt.Graphics/Basalt.Graphics.csproj" />
+  </ItemGroup>
+</Project>

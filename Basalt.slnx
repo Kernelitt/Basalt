@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="sandbox/Basalt.Sandbox/Basalt.Sandbox.csproj" />
+	<Project Path="mods/SampleMod/SampleMod.csproj" />
+    <Project Path="src/Basalt.Core/Basalt.Core.csproj" />
+    <Project Path="src/Basalt.Graphics/Basalt.Graphics.csproj" />
+    <Project Path="src/Basalt.UI/Basalt.UI.csproj" />
+	<Project Path="src/Basalt.Audio/Basalt.Audio.csproj" />
+	<Project Path="src/Basalt.Assets/Basalt.Assets.csproj" />
+	<Project Path="src/Basalt.Modding/Basalt.Modding.csproj" />
+	<Project Path="src/Basalt.Net/Basalt.Net.csproj" />
+	<Project Path="src/Basalt.Physics/Basalt.Physics.csproj" />
+  </Folder>
+</Solution>

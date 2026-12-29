@@ -1,0 +1,9 @@
+<!-- src/Basalt.Modding/Basalt.Modding.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+    <ProjectReference Include="../Basalt.Graphics/Basalt.Graphics.csproj" />
+    <ProjectReference Include="../Basalt.Audio/Basalt.Audio.csproj" />
+    <ProjectReference Include="../Basalt.Assets/Basalt.Assets.csproj" />
+  </ItemGroup>
+</Project>
