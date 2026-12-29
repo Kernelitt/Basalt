@@ -72,7 +72,7 @@ internal sealed class AudioLayer : Layer
 
     public override void OnInput(InputState input)
     {
-        if (input.WasKeyPressed(GlfwKey.Escape)) App.Exit();
+        if (input.WasKeyPressed(GlfwKey.Escape)) App.SetActiveLayer(App.Layers[0]);
         _cam.Look(input);
         if (input.WasKeyPressed(GlfwKey.Space))
             _audio.Play(_click, 0.8f, 1f + (float)Random.Shared.NextDouble() * 0.2f);

@@ -39,16 +39,14 @@ public sealed class SampleMod : IMod
     }
 }
 
-internal sealed class SampleLayer : Layer
+internal sealed class SampleLayer(ModContext ctx, float4 tint) : Layer
 {
-    private readonly ModContext _ctx;
-    private readonly float4 _tint;
+    private readonly ModContext _ctx = ctx;
+    private readonly float4 _tint = tint;
     private SpriteBatcher? _batcher;
     private Texture2D? _tex;
     private float _t;
     private bool _attached;
-
-    public SampleLayer(ModContext ctx, float4 tint) { _ctx = ctx; _tint = tint; }
 
     public override void OnAttach()
     {

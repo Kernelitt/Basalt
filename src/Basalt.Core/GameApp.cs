@@ -54,6 +54,17 @@ public sealed class GameApp
         Logs.Engine.Info($"Active layer: {_layers[_activeLayerIndex].GetType().Name}");
     }
 
+    public void SetActiveLayer(Layer layer)
+    {
+        int index = _layers.IndexOf(layer);
+        if (index < 0) throw new ArgumentException("Layer is not in the stack.", nameof(layer));
+        if (index == _activeLayerIndex) return;
+        Detach(_layers[_activeLayerIndex]);
+        _activeLayerIndex = index;
+        Attach(_layers[index]);
+        Logs.Engine.Info($"Active layer: {_layers[index].GetType().Name}");
+    }
+
     public void PushLayer(Layer layer)
     {
         layer.App = this;

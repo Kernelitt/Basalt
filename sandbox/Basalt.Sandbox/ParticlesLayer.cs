@@ -16,7 +16,11 @@ internal sealed class ParticlesLayer : Layer
     public override void OnAttach()
     {
         _r = (VulkanRenderer)App.Renderer!;
-        _particles = new GpuParticles(_r, 10_000_000);
+        _particles = new GpuParticles(_r, 10_000_000)
+        {
+            Count = 1_000_000,
+            Radius = 0.4f
+        };
         _particles.Reset(Screen);
     }
 
@@ -24,7 +28,7 @@ internal sealed class ParticlesLayer : Layer
 
     public override void OnInput(InputState input)
     {
-        if (input.WasKeyPressed(GlfwKey.Escape)) App.Exit();
+        if (input.WasKeyPressed(GlfwKey.Escape)) App.SetActiveLayer(App.Layers[0]);
         if (input.WasKeyPressed(GlfwKey.R)) _particles.Reset(Screen);
         if (input.WasKeyPressed(GlfwKey.F)) _follow = !_follow;
         if (_follow || input.IsMouseDown((GlfwMouseButton)0))
@@ -52,7 +56,7 @@ internal sealed class ParticlesLayer : Layer
         ImGui.Begin("GPU Particles"u8);
         ImGui.Text($"{_particles.Count:N0} particles — sim entirely on GPU");
         int count = _particles.Count;
-        if (ImGui.SliderInt("Count"u8, ref count, 10_000, 20_000_000)) _particles.Count = count;
+        if (ImGui.SliderInt("Count"u8, ref count, 10_000, 10_000_000)) _particles.Count = count;
         ImGui.SliderFloat("Radius"u8, ref _particles.Radius, 0.1f, 6f);
         ImGui.SliderFloat("Gravity"u8, ref _particles.Gravity, -2000f, 2000f);
         ImGui.SliderFloat("Attract"u8, ref _particles.Attract, 0f, 2_000_000f);

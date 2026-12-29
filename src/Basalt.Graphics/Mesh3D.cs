@@ -21,11 +21,23 @@ public sealed unsafe class Mesh3D : IDisposable
     public int IndexCount { get; }
     public VkBuffer VertexBuffer => _vbo;
     public VkBuffer IndexBuffer => _ibo;
+    public float3 BoundsCenter { get; }
+    public float BoundsRadius { get; }
 
     public Mesh3D(VulkanRenderer r, ReadOnlySpan<MeshVertex> verts, ReadOnlySpan<uint> indices)
     {
         _r = r;
         IndexCount = indices.Length;
+        var min = new float3(float.MaxValue, float.MaxValue, float.MaxValue);
+        var max = new float3(float.MinValue, float.MinValue, float.MinValue);
+        foreach (var v in verts)
+        {
+            min = new float3(MathF.Min(min.X, v.Position.X), MathF.Min(min.Y, v.Position.Y), MathF.Min(min.Z, v.Position.Z));
+            max = new float3(MathF.Max(max.X, v.Position.X), MathF.Max(max.Y, v.Position.Y), MathF.Max(max.Z, v.Position.Z));
+        }
+        BoundsCenter = new float3((min.X + max.X) * 0.5f, (min.Y + max.Y) * 0.5f, (min.Z + max.Z) * 0.5f);
+        float hx = (max.X - min.X) * 0.5f, hy = (max.Y - min.Y) * 0.5f, hz = (max.Z - min.Z) * 0.5f;
+        BoundsRadius = verts.Length > 0 ? MathF.Sqrt(hx * hx + hy * hy + hz * hz) : 0f;
         Upload(verts, VkBufferUsageFlags.VertexBufferBit, out _vbo, out _vboAlloc);
         Upload(indices, VkBufferUsageFlags.IndexBufferBit, out _ibo, out _iboAlloc);
     }
@@ -120,6 +132,7 @@ public sealed class Material
     public float Metallic = 0f;        // 0 = диэлектрик, 1 = металл
     public float Roughness = 0.45f;    // 0 = зеркало, 1 = матовый
     public float Emissive = 0f;        // самосвечение
+    public bool CastShadows = true;
     public static float RoughnessFromShininess(float shininess) =>
     MathF.Sqrt(2f / (MathF.Max(shininess, 1f) + 2f));
     public Texture2D? Albedo;

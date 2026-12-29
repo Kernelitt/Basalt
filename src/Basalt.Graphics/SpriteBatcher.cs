@@ -177,6 +177,25 @@ public sealed unsafe class SpriteBatcher : IDisposable
         _batchSprites++;
     }
 
+    public void Draw(Texture2D texture, float2 pos, float2 size, float4 color, float rotation)
+    {
+        if (_vertexOffset + 4 > _maxVerts) return;
+        if (!ReferenceEquals(_tex, texture)) Flush();
+        _tex = texture;
+
+        float cx = pos.X + size.X * 0.5f, cy = pos.Y + size.Y * 0.5f;
+        float c = MathF.Cos(rotation), s = MathF.Sin(rotation);
+        float hx = size.X * 0.5f, hy = size.Y * 0.5f;
+        float2 Corner(float x, float y) => new(cx + x * c - y * s, cy + x * s + y * c);
+        _write[0] = new SpriteVertex(Corner(-hx, -hy), new float2(0, 0), color);
+        _write[1] = new SpriteVertex(Corner(hx, -hy), new float2(1, 0), color);
+        _write[2] = new SpriteVertex(Corner(hx, hy), new float2(1, 1), color);
+        _write[3] = new SpriteVertex(Corner(-hx, hy), new float2(0, 1), color);
+        _write += 4;
+        _vertexOffset += 4;
+        _batchSprites++;
+    }
+
     public void Flush()
     {
         if (_batchSprites == 0) return;

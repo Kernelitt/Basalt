@@ -67,9 +67,27 @@ public sealed class JoltWorld : IDisposable
         return _ids.Count - 1;
     }
 
+    public int AddSphere(float radius, float3 pos, bool isStatic = false)
+    {
+        using var shape = SphereShapeSettings.Create(radius, default);
+        using var settings = BodyCreationSettings.Create(
+            shape, pos, floatQuat.Identity,
+            isStatic ? MotionType.Static : MotionType.Dynamic,
+            isStatic ? StaticLayer : DynamicLayer);
+        var id = _bodies.CreateAndAddBody(settings, isStatic ? Activation.DontActivate : Activation.Activate);
+        _ids.Add(id);
+        return _ids.Count - 1;
+    }
+
     public float3 Position(int i) => _bodies.GetPosition(_ids[i]);
     public floatQuat Rotation(int i) => _bodies.GetRotation(_ids[i]);
     public bool IsActive(int i) => _bodies.IsActive(_ids[i]);
+    public float3 LinearVelocity(int i) => _bodies.GetLinearVelocity(_ids[i]);
+    public void SetLinearVelocity(int i, float3 v) => _bodies.SetLinearVelocity(_ids[i], v);
+    public void AddImpulse(int i, float3 impulse) => _bodies.AddImpulse(_ids[i], impulse);
+    public void SetGravity(float3 g) => _system.SetGravity(g);
+    public void SetPosition(int i, float3 pos) => _bodies.SetPosition(_ids[i], pos, Activation.Activate);
+    public void SetGravityFactor(int i, float factor) => _bodies.SetGravityFactor(_ids[i], factor);
 
     public void Clear()
     {

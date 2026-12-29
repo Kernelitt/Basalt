@@ -34,7 +34,7 @@ internal sealed class GltfLayer : Layer
 
     private Bloom _bloom = null!;
     private float _bloomStrength = 0.04f, _bloomThreshold = 0.5f, _bloomRadius = 1.0f;
-    private float _lightSize = 0.08f, _normalOffset = 1.5f, _minKernel = 1f, _biasTexels = 0.005f;
+    private float _lightSize = 0.08f, _normalOffset = 1.5f, _minKernel = 1f, _biasTexels = 0.005f, _searchRadius = 3f;
     private Mesh3D _bulb = null!;
     private Material[] _bulbMats = [];
     private float _metallic = 0.9f, _roughness = 0.22f, _sun = 3f, _pointPower = 25f;
@@ -78,7 +78,7 @@ internal sealed class GltfLayer : Layer
 
     public override void OnInput(InputState input)
     {
-        if (input.WasKeyPressed(GlfwKey.Escape)) App.Exit();
+        if (input.WasKeyPressed(GlfwKey.Escape)) App.SetActiveLayer(App.Layers[0]);
         _cam.Look(input);
         if (_openRequested) OpenFileDialog();
     }
@@ -150,6 +150,7 @@ internal sealed class GltfLayer : Layer
         _forward.ShadowBiasTexels = _biasTexels;
         _forward.NormalOffsetTexels = _normalOffset;
         _forward.MinKernelTexels = _minKernel;
+        _forward.SearchRadiusTexels = _searchRadius;
         _forward.MaxPenumbraWorld = _maxPenumbra;
         _forward.SunIntensity = _sun;
         _bloom.Threshold = _bloomThreshold;
@@ -183,6 +184,7 @@ internal sealed class GltfLayer : Layer
         ImGui.SliderFloat("Bias (texels)"u8, ref _biasTexels, 0f, 4f);
         ImGui.SliderFloat("Normal offset"u8, ref _normalOffset, 0f, 4f);
         ImGui.SliderFloat("Min kernel"u8, ref _minKernel, 0.25f, 3f);
+        ImGui.SliderFloat("Search radius (texels)"u8, ref _searchRadius, 1f, 8f);
         ImGui.SliderFloat("Max penumbra (world)"u8, ref _maxPenumbra, 0.05f, 2f);
         ImGui.SliderFloat("Light angle"u8, ref _lightAngle, 0f, MathF.Tau);
         ImGui.SliderFloat("Exposure"u8, ref _exposure, 0.1f, 5f);

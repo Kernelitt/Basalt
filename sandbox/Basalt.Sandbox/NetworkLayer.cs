@@ -191,7 +191,7 @@ internal sealed class NetworkLayer : Layer
 
     public override void OnInput(InputState input)
     {
-        if (input.WasKeyPressed(GlfwKey.Escape)) App.Exit();
+        if (input.WasKeyPressed(GlfwKey.Escape)) App.SetActiveLayer(App.Layers[0]);
         _net.Update();
         _cam.Look(input);
     }

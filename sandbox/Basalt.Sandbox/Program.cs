@@ -47,7 +47,7 @@ app.Startup += () =>
     mods = new ModManager(app, renderer, assets, audio);
     mods.DiscoverAndLoad();
 
-    modsLayer.Mods = mods;
+    modsLayer.ModMan = mods;
     modsLayer.Assets = assets;
 
     JoltWorld.Initialize();
@@ -62,15 +62,41 @@ app.Shutdown += () =>
     renderer?.Dispose();
 };
 app.DevMode = true;
-app.PushLayer(new SpriteStressLayer());
-app.PushLayer(new Scene3DLayer());
-app.PushLayer(new GltfLayer());
-app.PushLayer(new AudioLayer());
-app.PushLayer(new AssetsLayer());
+
+var menu = new MenuLayer();
+var spriteStress = new SpriteStressLayer();
+var gltf = new GltfLayer();
+var audioLayer = new AudioLayer();
+var assetsLayer = new AssetsLayer();
+var network = new NetworkLayer();
+var particles = new ParticlesLayer();
+var raytrace = new RayTraceLayer();
+
+menu.Add("glTF Viewer", "PBR materials, PCSS shadows, bloom, animated point lights.", gltf);
+menu.Add("Sprite Stress", "Up to millions of sprites with parallel job simulation.", spriteStress);
+menu.Add("Audio", "3D positional audio and streamed music.", audioLayer);
+menu.Add("Assets", "Asset manager: mount, scan, hot reload.", assetsLayer);
+menu.Add("Mods", "Mod discovery and loading.", modsLayer);
+menu.Add("Network", "Client/server peers and remote entities.", network);
+menu.Add("GPU Particles", "Compute-shader particle simulation.", particles);
+menu.Add("Ray Tracing", "Hardware ray tracing scene.", raytrace);
+
+int demoArg = Array.FindIndex(args, a => a == "--demo");
+if (demoArg >= 0 && demoArg + 1 < args.Length && int.TryParse(args[demoArg + 1], out int demoIndex))
+    app.Startup += () => app.Queue(() =>
+    {
+        if (demoIndex >= 0 && demoIndex < app.Layers.Count) app.SetActiveLayer(app.Layers[demoIndex]);
+    });
+
+app.PushLayer(menu);
+app.PushLayer(gltf);
+app.PushLayer(spriteStress);
+app.PushLayer(audioLayer);
+app.PushLayer(assetsLayer);
 app.PushLayer(modsLayer);
-app.PushLayer(new NetworkLayer());
-app.PushLayer(new ParticlesLayer());
-app.PushLayer(new RayTraceLayer());
+app.PushLayer(network);
+app.PushLayer(particles);
+app.PushLayer(raytrace);
 app.Run();
 
 
@@ -105,7 +131,7 @@ internal sealed class SpriteStressLayer : Layer
         _batcher = new SpriteBatcher(_r);
         InitSprites(_count);
         _attached = true;
-        Log.Info($"Sprite stress: {_count} sprites. Up/Down — count, ESC — exit.");
+        Log.Info($"Sprite stress: {_count} sprites. Up/Down — count, ESC — menu.");
     }
 
     private void InitSprites(int count)
@@ -125,7 +151,7 @@ internal sealed class SpriteStressLayer : Layer
 
     public override void OnInput(InputState input)
     {
-        if (input.WasKeyPressed(GlfwKey.Escape)) App.Exit();
+        if (input.WasKeyPressed(GlfwKey.Escape)) App.SetActiveLayer(App.Layers[0]);
         if (input.WasKeyPressed(GlfwKey.Up))
         {
             InitSprites(Math.Min(_count * 2, 128_000_000));

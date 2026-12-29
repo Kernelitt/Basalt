@@ -22,7 +22,8 @@ public sealed unsafe class Forward3D : IDisposable
         public float4 ShadowParams;                             // 400  x=maxR y=bias z=far w=enabled
         public float4 CascadeTexelWorld;                        // 416
         public float4 CascadeDepthRange;                        // 432
-        public float4 ShadowTuning;                             // 448  x=LightSize y=NormalOffset z=MinKernel
+        public float4 ShadowTuning;                             // 448  x=LightSize y=NormalOffsetTexels z=MinKernelTexels w=MaxPenumbraWorld
+        public float4 ShadowMisc;                               // 464  x=CascadeBlend y=ShadowFade z=SearchRadiusTexels
         public float4 LightCounts;              
         public float4 PointPosRange0, PointPosRange1, PointPosRange2, PointPosRange3,
                       PointPosRange4, PointPosRange5, PointPosRange6, PointPosRange7;
@@ -38,21 +39,17 @@ public sealed unsafe class Forward3D : IDisposable
         public float4 Emissive;     // 96: rgb
     }                               // = 112
 
-    public float4 CascadeDistances = new float4(3f, 12f, 40f, 120f);
-    public int PcfRadius = 8;               
-    public float ShadowBias = 0.010f;       
+    public float4 CascadeDistances = new(3f, 12f, 40f, 120f);
     public bool ShadowsEnabled = true;
     public bool DebugCascades = false;
     public float LightSize = 0.1f;
-    public float NormalOffsetWorld = 0.01f; 
-    public float MinKernelWorld = 0.01f;    
     public float MaxPenumbraWorld = 0.5f;
-    public float SearchRadiusWorld = 0.2f;  
-    public float ShadowBiasTexels = 2.0f;   
-    public float ShadowFadeFraction = 0.03f;
-    public int ShadowTaps = 32;
+    public float ShadowBiasTexels = 2.0f;
     public float NormalOffsetTexels = 2.0f;
     public float MinKernelTexels = 0.5f;
+    public float SearchRadiusTexels = 3.0f;
+    public float ShadowFadeFraction = 0.05f;
+    public float CascadeBlendFraction = 0.25f;
     public int ShadowKernelRadius = 2;
     private readonly VulkanRenderer _r;
     private readonly DeviceEx _device;
@@ -67,7 +64,9 @@ public sealed unsafe class Forward3D : IDisposable
     private readonly FrameUbo*[] _uboMapped;
     private readonly VkPipelineLayout _layout;
     private readonly VkPipeline _main;
+    private readonly VkPipeline _mainDouble;
     private readonly VkPipeline _shadow;
+    private readonly VkPipeline _shadowDouble;
     private readonly ShaderStages _mainShaders;
     private readonly ShaderStages _shadowShaders;
     private bool _disposed;
@@ -78,6 +77,8 @@ public sealed unsafe class Forward3D : IDisposable
         public float3 Color;
         public float Intensity;
     }
+
+    private static float RowLen(float a, float b, float c) => MathF.Sqrt(a * a + b * b + c * c);
 
     public readonly List<PointLight> PointLights = [];
     public float SunIntensity = 3.0f;
@@ -163,6 +164,7 @@ public sealed unsafe class Forward3D : IDisposable
                 vec4 cascadeTexelWorld;
                 vec4 cascadeDepthRange;
                 vec4 shadowTuning;
+                vec4 shadowMisc;
                 vec4 lightCounts;
                 vec4 pointPosRange[8];
                 vec4 pointColorIntensity[8];
@@ -210,10 +212,9 @@ public sealed unsafe class Forward3D : IDisposable
             }
 
             const float TEXEL_UV = 1.0 / {{Shadow.Resolution}}.0;
-            const int TAPS = {{ShadowTaps}};
-            const int R = {{ShadowKernelRadius}};   // 4 → 9x9 = 81
-            const int SR = 2;                       // 5x5 = 25
-                        const float PI = 3.14159265359;
+            const int R = {{ShadowKernelRadius}};
+            const int SR = 2;                       // blocker search 5x5
+            const float PI = 3.14159265359;
 
             float DistributionGGX(vec3 N, vec3 H, float rough) {
                 float a = rough * rough;
@@ -254,11 +255,15 @@ public sealed unsafe class Forward3D : IDisposable
                 vec3 kD = (vec3(1.0) - F) * (1.0 - metallic);
                 return (kD * albedo / PI + spec) * radiance * nl;
             }
+            float InterleavedGradientNoise(vec2 px) {
+                return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
+            }
+
             float SampleShadow(int c, vec3 wp, vec3 N, float ndl) {
                 float texelWorld = frame.cascadeTexelWorld[c];
                 float depthRange = frame.cascadeDepthRange[c];
 
-                vec3 sp = wp + N * max(frame.shadowTuning.y, texelWorld);
+                vec3 sp = wp + N * frame.shadowTuning.y * texelWorld * (1.0 - ndl);
                 vec4 sc = frame.lightViewProj[c] * vec4(sp, 1.0);
                 vec3 p = sc.xyz / sc.w;
                 p.xy = p.xy * 0.5 + 0.5;
@@ -266,28 +271,36 @@ public sealed unsafe class Forward3D : IDisposable
 
                 float refZ = p.z - frame.shadowParams.y * texelWorld / depthRange;
 
-                float sStep = 2.0 * TEXEL_UV;
-                float acc = 0.0;
+                float sStep = frame.shadowMisc.z / float(SR) * TEXEL_UV;
+                float blockerSum = 0.0, blockerCount = 0.0;
                 for (int x = -SR; x <= SR; x++)
                     for (int y = -SR; y <= SR; y++) {
                         float d = texture(shadowDepth, vec3(p.xy + vec2(x, y) * sStep, float(c))).r;
-                        acc += min(d, refZ);
+                        if (d < refZ) { blockerSum += d; blockerCount += 1.0; }
                     }
-                float blocker = acc / float((2 * SR + 1) * (2 * SR + 1));
+                if (blockerCount < 1.0) return 1.0;
+                float blocker = blockerSum / blockerCount;
 
                 float distWorld = max(refZ - blocker, 0.0) * depthRange;
                 float penWorld = clamp(distWorld * frame.shadowTuning.x,
-                                       max(frame.shadowTuning.z, texelWorld * 0.25),
+                                       max(frame.shadowTuning.z * texelWorld, texelWorld * 0.25),
                                        frame.shadowTuning.w);
 
                 float stepWorld = clamp(penWorld / float(R), texelWorld * 0.5, texelWorld * 2.0);
                 float stepUv = stepWorld / texelWorld * TEXEL_UV;
 
-                float sum = 0.0;
+                float ang = InterleavedGradientNoise(gl_FragCoord.xy) * 2.0 * PI;
+                float ca = cos(ang), sa = sin(ang);
+                mat2 rot = mat2(ca, -sa, sa, ca);
+                float sum = 0.0, taps = 0.0;
                 for (int x = -R; x <= R; x++)
-                    for (int y = -R; y <= R; y++)
-                        sum += texture(shadowMap, vec4(p.xy + vec2(x, y) * stepUv, float(c), refZ));
-                return sum / float((2 * R + 1) * (2 * R + 1));
+                    for (int y = -R; y <= R; y++) {
+                        vec2 o = vec2(x, y);
+                        if (dot(o, o) > float(R * R) + 0.5) continue;
+                        sum += texture(shadowMap, vec4(p.xy + rot * o * stepUv, float(c), refZ));
+                        taps += 1.0;
+                    }
+                return sum / taps;
             }
 
             float ShadowFactor(vec3 wp, vec3 N, float ndl, float depth) {
@@ -298,12 +311,13 @@ public sealed unsafe class Forward3D : IDisposable
                 float s = SampleShadow(c, wp, N, ndl);
 
                 float edge = frame.cascadeSplits[c];
-                float band = edge * 0.25;
+                float band = edge * frame.shadowMisc.x;
                 if (c < 3 && depth > edge - band) {
                     float t = smoothstep(0.0, 1.0, (depth - (edge - band)) / band);
                     s = mix(s, SampleShadow(c + 1, wp, N, ndl), t);
                 }
-                return mix(s, 1.0, smoothstep(dist * 0.95, dist, depth));
+                float fade = max(frame.shadowMisc.y, 0.001);
+                return mix(s, 1.0, smoothstep(dist * (1.0 - fade), dist, depth));
             }
 
             void main() {
@@ -347,7 +361,7 @@ public sealed unsafe class Forward3D : IDisposable
                 vec3 specEnv = mix(frame.lightCounts.yzw, frame.ambient.rgb, R.y * 0.5 + 0.5);
                 vec3 ambient = irradiance * albedo * kDa + specEnv * Fa * (1.0 - rough);
 
-                vec3 color = ambient + Lo + albedo * push.params.w + push.emissive.rgb;
+                vec3 color = ambient + Lo + push.emissive.rgb;
 
                 if (frame.ambient.w > 0.5) {
                     vec3 tints[4] = vec3[4](vec3(1,0.4,0.4), vec3(0.4,1,0.4), vec3(0.4,0.6,1), vec3(1,1,0.4));
@@ -365,12 +379,25 @@ public sealed unsafe class Forward3D : IDisposable
             layout(location = 1) in vec3 normal;
             layout(location = 2) in vec2 uv;
             {{frameBlock}}
+            layout(location = 0) out vec2 vUv;
             void main() {
                 int c = int(push.params.z);
+                vUv = uv;
                 gl_Position = frame.lightViewProj[c] * push.model * vec4(position, 1.0);
             }
             """), ShaderKind.VertexShader);
-        var shadowFrag = renderer.CompileShader("#version 450\nvoid main() {}\n"u8, ShaderKind.FragmentShader);
+        var shadowFrag = renderer.CompileShader(System.Text.Encoding.UTF8.GetBytes($$"""
+            #version 450
+            layout(location = 0) in vec2 vUv;
+            {{frameBlock}}
+            layout(set = 1, binding = 0) uniform sampler2D albedoTex;
+            void main() {
+                if (push.params.w > 0.0) {
+                    float alpha = texture(albedoTex, vUv).a * push.baseColor.a;
+                    if (alpha < push.params.w) discard;
+                }
+            }
+            """), ShaderKind.FragmentShader);
         _shadowShaders = new ShaderStages(_device,
             [Presets.ShaderStage.Vertex(shadowVert), Presets.ShaderStage.Fragment(shadowFrag)], null);
 
@@ -423,6 +450,22 @@ public sealed unsafe class Forward3D : IDisposable
             ColorBlendState = &blendState,
             Layout = _layout,
         }, null);
+        raster.CullMode = VkCullModeFlags.None;
+        _mainDouble = _device.CreateGraphicsPipeline(VkPipelineCache.NullHandle, new VkGraphicsPipelineCreateInfo
+        {
+            Next = &mainRendering,
+            StageCount = _mainShaders.Count,
+            Stages = _mainShaders,
+            VertexInputState = vertexInput,
+            InputAssemblyState = Presets.InputAssembly.TriangleList,
+            ViewportState = &viewportState,
+            DynamicState = &dynamicState,
+            RasterizationState = &raster,
+            MultisampleState = Presets.Multisample.None,
+            DepthStencilState = &depthTest,
+            ColorBlendState = &blendState,
+            Layout = _layout,
+        }, null);
 
         var shadowRendering = new VkPipelineRenderingCreateInfo
         { ColorAttachmentCount = 0, DepthAttachmentFormat = shadowDepthFormat };
@@ -437,6 +480,21 @@ public sealed unsafe class Forward3D : IDisposable
             DepthBiasSlopeFactor = 1.5f,      
         };
         _shadow = _device.CreateGraphicsPipeline(VkPipelineCache.NullHandle, new VkGraphicsPipelineCreateInfo
+        {
+            Next = &shadowRendering,
+            StageCount = _shadowShaders.Count,
+            Stages = _shadowShaders,
+            VertexInputState = vertexInput,
+            InputAssemblyState = Presets.InputAssembly.TriangleList,
+            ViewportState = &viewportState,
+            DynamicState = &dynamicState,
+            RasterizationState = &shadowRaster,
+            MultisampleState = Presets.Multisample.None,
+            DepthStencilState = &depthTest,
+            Layout = _layout,
+        }, null);
+        shadowRaster.CullMode = VkCullModeFlags.None;
+        _shadowDouble = _device.CreateGraphicsPipeline(VkPipelineCache.NullHandle, new VkGraphicsPipelineCreateInfo
         {
             Next = &shadowRendering,
             StageCount = _shadowShaders.Count,
@@ -477,6 +535,7 @@ public sealed unsafe class Forward3D : IDisposable
         Span<float4x4> lightVP = stackalloc float4x4[ShadowMap.Cascades];
         Span<float> texelWorld = stackalloc float[ShadowMap.Cascades];
         Span<float> depthRange = stackalloc float[ShadowMap.Cascades];
+        Span<float> cascadeRadius = stackalloc float[ShadowMap.Cascades];
 
         for (int c = 0; c < ShadowMap.Cascades; c++)
         {
@@ -515,6 +574,7 @@ public sealed unsafe class Forward3D : IDisposable
             lightVP[c] = view * Mat4.Ortho(-radius, radius, -radius, radius, orthoNear, orthoFar);
             texelWorld[c] = wpt;
             depthRange[c] = orthoFar - orthoNear;
+            cascadeRadius[c] = radius;
         }
 
         FrameUbo* ubo = _uboMapped[slot];
@@ -530,10 +590,11 @@ public sealed unsafe class Forward3D : IDisposable
             LightColor = new float4(1f, 0.97f, 0.9f, SunIntensity),
             CameraPos = new float4(camera.Position.X, camera.Position.Y, camera.Position.Z, 1),
             Ambient = new float4(AmbientSky.X, AmbientSky.Y, AmbientSky.Z, DebugCascades ? 1f : 0f),
-            ShadowParams = new float4(SearchRadiusWorld, ShadowBiasTexels, far, ShadowsEnabled ? 1f : 0f),
+            ShadowParams = new float4(0, ShadowBiasTexels, far, ShadowsEnabled ? 1f : 0f),
             CascadeTexelWorld = new float4(texelWorld[0], texelWorld[1], texelWorld[2], texelWorld[3]),
             CascadeDepthRange = new float4(depthRange[0], depthRange[1], depthRange[2], depthRange[3]),
-            ShadowTuning = new float4(LightSize, NormalOffsetWorld, MinKernelWorld, MaxPenumbraWorld),
+            ShadowTuning = new float4(LightSize, NormalOffsetTexels, MinKernelTexels, MaxPenumbraWorld),
+            ShadowMisc = new float4(CascadeBlendFraction, ShadowFadeFraction, SearchRadiusTexels, 0),
             LightCounts = new float4(Math.Min(PointLights.Count, 8), AmbientGround.X, AmbientGround.Y, AmbientGround.Z),
         };
 
@@ -556,15 +617,58 @@ public sealed unsafe class Forward3D : IDisposable
 
         if (ShadowsEnabled)
         {
+            var bounds = System.Buffers.ArrayPool<(float3 Center, float Radius)>.Shared.Rent(items.Count);
+            for (int i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                var t = item.Transform;
+                var bc = item.Mesh.BoundsCenter;
+                bounds[i] = (
+                    new float3(
+                        bc.X * t.M11 + bc.Y * t.M21 + bc.Z * t.M31 + t.M41,
+                        bc.X * t.M12 + bc.Y * t.M22 + bc.Z * t.M32 + t.M42,
+                        bc.X * t.M13 + bc.Y * t.M23 + bc.Z * t.M33 + t.M43),
+                    item.Mesh.BoundsRadius * MathF.Max(
+                        MathF.Max(RowLen(t.M11, t.M12, t.M13), RowLen(t.M21, t.M22, t.M23)),
+                        RowLen(t.M31, t.M32, t.M33)));
+            }
+
             Shadow.BeginAll(cmd, slot);
-            cmd.BindPipeline(VkPipelineBindPoint.Graphics, _shadow);
             cmd.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frameSets[slot]], []);
             for (int c = 0; c < ShadowMap.Cascades; c++)
             {
                 Shadow.BeginCascade(cmd, slot, c);
-                foreach (var item in items)
+                var vp = lightVP[c];
+                float invR = 1f / cascadeRadius[c];
+                float invZ = 1f / depthRange[c];
+                VkPipeline bound = default;
+                for (int i = 0; i < items.Count; i++)
                 {
-                    var push = new Push { Model = item.Transform, Params = new float4(0, 0, c, 0) };
+                    var item = items[i];
+                    var m = item.Material;
+                    if (!m.CastShadows) continue;
+
+                    var (bc, br) = bounds[i];
+                    float cx = bc.X * vp.M11 + bc.Y * vp.M21 + bc.Z * vp.M31 + vp.M41;
+                    float cy = bc.X * vp.M12 + bc.Y * vp.M22 + bc.Z * vp.M32 + vp.M42;
+                    float cz = bc.X * vp.M13 + bc.Y * vp.M23 + bc.Z * vp.M33 + vp.M43;
+                    float mx = br * invR, mz = br * invZ;
+                    if (cx < -1 - mx || cx > 1 + mx || cy < -1 - mx || cy > 1 + mx || cz < -mz || cz > 1 + mz)
+                        continue;
+
+                    var pipeline = m.DoubleSided ? _shadowDouble : _shadow;
+                    if (!pipeline.Equals(bound))
+                    {
+                        cmd.BindPipeline(VkPipelineBindPoint.Graphics, pipeline);
+                        bound = pipeline;
+                    }
+                    cmd.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 1, [(m.Albedo ?? _white).Set], []);
+                    var push = new Push
+                    {
+                        Model = item.Transform,
+                        BaseColor = m.BaseColor,
+                        Params = new float4(0, 0, c, m.AlphaCutoff),
+                    };
                     cmd.PushConstants(_layout, VkShaderStageFlags.VertexBit | VkShaderStageFlags.FragmentBit, ByteSize.Zero, push);
                     cmd.BindVertexBuffer(0, item.Mesh.VertexBuffer);
                     cmd.BindIndexBuffer(item.Mesh.IndexBuffer, ByteSize.Zero, VkIndexType.UInt32);
@@ -573,16 +677,23 @@ public sealed unsafe class Forward3D : IDisposable
                 ShadowMap.EndCascade(cmd);
             }
             Shadow.EndAll(cmd, slot);
+            System.Buffers.ArrayPool<(float3 Center, float Radius)>.Shared.Return(bounds);
         }
 
         if (_hdr is not null) _hdr.BeginScene(new float4(0.02f, 0.03f, 0.05f, 1f));
         else _r.BeginRender(new float4(0.07f, 0.09f, 0.13f, 1f));
 
-        cmd.BindPipeline(VkPipelineBindPoint.Graphics, _main);
         cmd.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 0, [_frameSets[slot]], []);
+        VkPipeline mainBound = default;
         foreach (var item in items)
         {
             var m = item.Material;
+            var pipeline = m.DoubleSided ? _mainDouble : _main;
+            if (!pipeline.Equals(mainBound))
+            {
+                cmd.BindPipeline(VkPipelineBindPoint.Graphics, pipeline);
+                mainBound = pipeline;
+            }
             cmd.BindDescriptorSets(VkPipelineBindPoint.Graphics, _layout, 1, [(m.Albedo ?? _white).Set], []);
             var push = new Push
             {
@@ -610,7 +721,9 @@ public sealed unsafe class Forward3D : IDisposable
         _disposed = true;
         _device.WaitIdle();
         if (!_main.IsNull()) _device.DestroyPipeline(_main, null);
+        if (!_mainDouble.IsNull()) _device.DestroyPipeline(_mainDouble, null);
         if (!_shadow.IsNull()) _device.DestroyPipeline(_shadow, null);
+        if (!_shadowDouble.IsNull()) _device.DestroyPipeline(_shadowDouble, null);
         _device.DestroyPipelineLayout(_layout, null);
         _mainShaders.Dispose();
         _shadowShaders.Dispose();
