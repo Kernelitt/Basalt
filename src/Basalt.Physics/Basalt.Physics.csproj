@@ -1,0 +1,11 @@
+<!-- src/Basalt.Physics/Basalt.Physics.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Ahwoo.Brutal.Jolt" Version="2026.10.4" />
+    <PackageReference Include="Ahwoo.Brutal.Numerics" Version="2026.10.2" />
+    <PackageReference Include="Ahwoo.Brutal.Core" Version="2026.10.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+  </ItemGroup>
+</Project>

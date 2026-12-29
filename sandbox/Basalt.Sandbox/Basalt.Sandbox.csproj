@@ -1,0 +1,17 @@
+<!-- sandbox/Basalt.Sandbox/Basalt.Sandbox.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="../../src/Basalt.Core/Basalt.Core.csproj" />
+		<ProjectReference Include="../../src/Basalt.Graphics/Basalt.Graphics.csproj" />
+		<ProjectReference Include="../../src/Basalt.UI/Basalt.UI.csproj" />
+		<ProjectReference Include="../../src/Basalt.Audio/Basalt.Audio.csproj" />
+		<ProjectReference Include="../../src/Basalt.Assets/Basalt.Assets.csproj" />
+		<ProjectReference Include="../../src/Basalt.Modding/Basalt.Modding.csproj" />
+		<ProjectReference Include="../../src/Basalt.Net/Basalt.Net.csproj" />
+		<ProjectReference Include="../../src/Basalt.Physics/Basalt.Physics.csproj" />
+		<PackageReference Include="Ahwoo.Brutal.NativeFileDialog" Version="2026.10.3" />
+	</ItemGroup>
+</Project>

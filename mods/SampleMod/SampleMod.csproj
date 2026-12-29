@@ -1,0 +1,23 @@
+<!-- mods/Basalt.SampleMod/Basalt.SampleMod.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <ModDeployDir>$(MSBuildThisFileDirectory)../../sandbox/Basalt.Sandbox/bin/$(Configuration)/net10.0/mods/SampleMod/</ModDeployDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Private=false: НЕ копируем фреймворк в выход мода, иначе поедет идентичность типов -->
+    <ProjectReference Include="../../src/Basalt.Modding/Basalt.Modding.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+  <Target Name="DeployMod" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModDeployDir)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/mod.json" DestinationFolder="$(ModDeployDir)" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/content/data/levels.json"
+          DestinationFolder="$(ModDeployDir)content/data/" />
+  </Target>
+</Project>

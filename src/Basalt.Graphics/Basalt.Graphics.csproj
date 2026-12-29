@@ -1,0 +1,19 @@
+﻿<!-- src/Basalt.Graphics/Basalt.Graphics.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+	<ItemGroup>
+		<PackageReference Include="Ahwoo.Brutal.Vulkan" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.Vulkan.Abstractions" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.Vulkan.Vma" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.ShaderC" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.Glfw" Version="2026.10.4" />
+		<PackageReference Include="Ahwoo.Brutal.Strings" Version="2026.10.2" />
+		<PackageReference Include="Ahwoo.Brutal.Numerics" Version="2026.10.2" />
+		<PackageReference Include="Ahwoo.Brutal.Core" Version="2026.10.4" />
+		<PackageReference Include="Ahwoo.Brutal.Stb" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.Gltf" Version="2026.10.3" />
+		<PackageReference Include="Ahwoo.Brutal.MeshOptimizer" Version="2026.10.2" />
+	</ItemGroup>
+	<ItemGroup>
+		<ProjectReference Include="../Basalt.Core/Basalt.Core.csproj" />
+	</ItemGroup>
+</Project>
